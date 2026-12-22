@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BTC 事件合约信号</title>
+<style>
+:root{
+  /* 版式：左侧大信号牌 + 倒计时，右侧战绩；下方是最近 2 小时每分钟的信号条和信号流水 */
+  --bg:#f3f5f8; --card:#ffffff; --ink:#131a22; --muted:#5f6c7b; --rule:#dde3ea;
+  --up:#0a8f4d; --up-bg:#e3f6ec; --down:#cf3041; --down-bg:#fdeaec; --idle:#eef1f5; --accent:#2468d8; --warn:#b76a00;
+  --mono:"SF Mono","IBM Plex Mono",Menlo,Consolas,monospace;
+  --body:-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){color-scheme:dark;
+    --bg:#0f1419; --card:#171e26; --ink:#e7ecf1; --muted:#8e9bab; --rule:#28323d;
+    --up:#2fc27a; --up-bg:#12301f; --down:#f0616f; --down-bg:#3a181d; --idle:#1d252e; --accent:#5b97f5; --warn:#e0a03a;}
+}
+:root[data-theme="dark"]{color-scheme:dark;
+  --bg:#0f1419; --card:#171e26; --ink:#e7ecf1; --muted:#8e9bab; --rule:#28323d;
+  --up:#2fc27a; --up-bg:#12301f; --down:#f0616f; --down-bg:#3a181d; --idle:#1d252e; --accent:#5b97f5; --warn:#e0a03a;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.6}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:16px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+header h1{font-size:18px;margin:0}
+.status{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--muted);display:inline-block}
+.dot.ok{background:var(--up)} .dot.bad{background:var(--down)}
+button{font:inherit;font-size:13px;padding:5px 12px;border-radius:6px;border:1px solid var(--rule);background:var(--card);color:var(--ink);cursor:pointer}
+button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
+@media (max-width:760px){.top{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:18px 20px}
+.card h2{font-size:13px;font-weight:600;color:var(--muted);margin:0 0 10px}
+#sig{border-width:2px;display:flex;flex-direction:column;gap:10px;min-height:250px}
+#sig.up{background:var(--up-bg);border-color:var(--up)} #sig.down{background:var(--down-bg);border-color:var(--down)}
+#sig.idle{background:var(--idle)}
+#sig .act{font-size:54px;font-weight:700;line-height:1.1;letter-spacing:.02em}
+#sig.up .act{color:var(--up)} #sig.down .act{color:var(--down)} #sig.idle .act{color:var(--muted);font-size:40px}
+#sig .why{font-size:15px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px 14px;margin-top:auto}
+.kv div{font-size:12.5px;color:var(--muted)} .kv b{display:block;font-family:var(--mono);font-size:17px;font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
+.bar{height:6px;border-radius:3px;background:var(--rule);overflow:hidden} .bar i{display:block;height:100%;background:var(--accent);width:0}
+.side{display:flex;flex-direction:column;gap:16px}
+#cd{font-family:var(--mono);font-size:44px;font-weight:500;line-height:1.1;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{border:1px solid var(--rule);border-radius:8px;padding:10px 12px}
+.stat b{display:block;font-family:var(--mono);font-size:22px;font-weight:500;font-variant-numeric:tabular-nums}
+.stat span{font-size:12.5px;color:var(--muted);display:block;line-height:1.45}
+.strip{display:grid;grid-template-columns:repeat(120,1fr);gap:1px}
+.strip i{height:26px;border-radius:2px;background:var(--idle);position:relative}
+.strip i.A.w{background:var(--up)} .strip i.A.l{background:var(--down)} .strip i.A.p{background:var(--accent)}
+.strip i.B.w{background:var(--up);opacity:.45} .strip i.B.l{background:var(--down);opacity:.45} .strip i.B.p{background:var(--accent);opacity:.45}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-2px;margin-right:5px}
+.tw{overflow:auto;max-height:420px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:6px 10px;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap}
+th{position:sticky;top:0;background:var(--card);font-size:12.5px;color:var(--muted);font-weight:600}
+th:first-child,td:first-child{text-align:left} td{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.pill{font-family:var(--body);font-size:12px;padding:1px 8px;border-radius:10px;border:1px solid var(--rule)}
+.pill.up{color:var(--up);border-color:var(--up)} .pill.down{color:var(--down);border-color:var(--down)}
+.w{color:var(--up)} .l{color:var(--down)}
+.note{font-size:13px;color:var(--muted)} .note li{margin-bottom:4px}
+.warnbox{border:1px solid var(--warn);color:var(--warn);border-radius:8px;padding:8px 12px;font-size:13.5px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>BTC 事件合约信号 <span class="note" style="font-weight:400">币安 · 10 分钟合约 · 每分钟出信号 · 标记价格结算 · 赔率 80%</span></h1>
+  <div class="status"><span class="dot" id="dot"></span><span id="stxt">连接中</span>
+    <button id="snd" type="button" aria-pressed="false">开启提示音</button></div>
+</header>
+<div class="warnbox" id="warn" hidden></div>
+
+<div class="top">
+  <section class="card idle" id="sig" aria-live="polite">
+    <h2 id="sig-h">最新判断</h2>
+    <div class="act" id="act">等待数据</div>
+    <div class="why" id="why"></div>
+    <div><div class="bar"><i id="fresh"></i></div><div class="note" id="fresh-t" style="margin-top:4px"></div></div>
+    <div class="kv">
+      <div>模型上涨概率<b id="k-p">—</b></div>
+      <div>把握程度排位<b id="k-pct">—</b></div>
+      <div>A 档门槛<b id="k-thr">—</b></div>
+      <div>入场参考标记价<b id="k-mark">—</b></div>
+    </div>
+  </section>
+  <div class="side">
+    <section class="card">
+      <h2>距下一次判断</h2>
+      <div id="cd">--:--</div>
+      <div class="note" id="cd-t"></div>
+    </section>
+    <section class="card">
+      <h2>战绩（只统计模型训练截止之后的信号，每注 1 个单位）</h2>
+      <div class="stats">
+        <div class="stat"><b id="s-a">—</b><span id="s-a-t">A 档</span></div>
+        <div class="stat"><b id="s-b">—</b><span id="s-b-t">B 档</span></div>
+      </div>
+      <div class="note" id="s-note" style="margin-top:8px"></div>
+    </section>
+  </div>
+</div>
+
+<section class="card">
+  <h2>最近 2 小时（每格一分钟，右侧为最新）</h2>
+  <div class="strip" id="strip"></div>
+  <div class="legend"><span><i style="background:var(--up)"></i>A 档猜对</span><span><i style="background:var(--down)"></i>A 档猜错</span>
+    <span><i style="background:var(--accent)"></i>未到期</span><span><i style="background:var(--up);opacity:.45"></i>浅色为 B 档</span><span><i style="background:var(--idle);border:1px solid var(--rule)"></i>无信号</span></div>
+</section>
+
+<section class="card">
+  <h2>信号流水</h2>
+  <div class="tw"><table id="tb"><thead><tr><th>信号时间</th><th>方向</th><th>档位</th><th>同一波</th><th>上涨概率</th><th>入场标记价</th><th>到期标记价</th><th>结果</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section class="card note">
+  <ul style="margin:0;padding-left:1.2em">
+    <li>每分钟收盘后判断一次“接下来 10 分钟涨还是跌”，所以下的是 10 分钟的事件合约。</li>
+    <li><strong>A 档</strong>：把握程度进入过去 30 天所有分钟里最高的 0.5%。回测（2025-01 至 2026-11）胜率 60.0%，晚 1 分钟下单 58.8%，平均每天约 7 次。只建议下 A 档。</li>
+    <li><strong>B 档</strong>：最高的 0.5% 到 1%，胜率在盈亏平衡线 55.6% 附近，不建议下。</li>
+    <li><strong>信号成波出现</strong>：行情急拉急跌时会连续几分钟都出同方向信号，这些押的是同一件事，输赢高度相关。“同一波”一列显示这是 10 分钟内第几个同向信号。建议每波最多下 3 注。很多天一个信号都没有，也属正常。</li>
+    <li>信号出现后尽快下单，超过 60 秒这里会标为已过时。</li>
+    <li>每注固定为本金的 1% 到 2%。连亏 8 到 10 注属于正常波动，不要加倍。</li>
+    <li>这是统计信号，不是保证。本工具只读取币安公开行情，不会下单。</li>
+  </ul>
+</section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmtT = s => new Date(s * 1000).toLocaleTimeString("zh-CN", {hour:"2-digit", minute:"2-digit", hour12:false});
+const fmtDT = s => new Date(s * 1000).toLocaleString("zh-CN", {month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", hour12:false});
+const px = v => v == null ? "—" : v.toLocaleString("en-US", {minimumFractionDigits:1, maximumFractionDigits:1});
+const pct = (v, d = 1) => v == null ? "—" : (v * 100).toFixed(d) + "%";
+let S = null, skew = 0, lastSigTs = null, soundOn = false, actx = null;
+
+$("snd").onclick = () => {
+  soundOn = !soundOn; $("snd").setAttribute("aria-pressed", soundOn); $("snd").textContent = soundOn ? "提示音已开" : "开启提示音";
+  if (soundOn){ try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); beep(1); } catch (e) {} }
+};
+function beep(n){
+  if (!soundOn || !actx) return;
+  for (let i = 0; i < n; i++){
+    const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * 0.28;
+    o.frequency.value = 880; o.connect(g); g.connect(actx.destination);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    o.start(t); o.stop(t + 0.24);
+  }
+}
+
+async function poll(){
+  try {
+    const r = await fetch("/api/state", {cache:"no-store"}); S = await r.json();
+    skew = S.now - Date.now() / 1000;
+    render();
+  } catch (e) { $("dot").className = "dot bad"; $("stxt").textContent = "连不上本地服务，请确认 server.py 在运行"; }
+}
+
+function render(){
+  if (!S || !S.latest){
+    $("dot").className = "dot" + (S && S.status === "error" ? " bad" : "");
+    $("stxt").textContent = S && S.error ? "出错：" + S.error : "首次启动，正在补数据";
+    return;
+  }
+  const L = S.latest, d = S.data, bad = S.status !== "ok" || d.stale || d.missing_minutes > 0 || !d.metrics_ok;
+  $("dot").className = "dot " + (bad ? "bad" : "ok");
+  $("stxt").textContent = bad ? "数据异常" : `数据正常 · 上次计算用时 ${S.calc_seconds} 秒`;
+  const warns = [];
+  if (S.status !== "ok") warns.push("最近一次计算出错：" + S.error);
+  if (d.stale) warns.push("行情没有更新到最新一分钟，当前信号不可用。");
+  if (d.missing_minutes > 0) warns.push(`行情有 ${d.missing_minutes} 分钟缺口，信号可靠性下降。`);
+  if (!d.metrics_ok) warns.push(`持仓量数据滞后 ${d.metrics_age_min.toFixed(0)} 分钟（正常为 5 分钟），信号可靠性下降。`);
+  $("warn").hidden = !warns.length; $("warn").textContent = warns.join(" ");
+
+  $("sig-h").textContent = `${fmtT(L.ts)} 的判断（押 ${fmtT(L.ts)} 到 ${fmtT(L.ts + 600)} 的涨跌）`;
+  const up = L.side > 0, sig = $("sig");
+  if (L.tier === "A" && !d.stale){ sig.className = "card " + (up ? "up" : "down"); $("act").textContent = up ? "买涨 ↑" : "买跌 ↓";
+    $("why").textContent = (L.wave > 1 ? `A 档信号，本波第 ${L.wave} 个（10 分钟内同方向第 ${L.wave} 个）。` : "A 档信号：把握程度进入过去 30 天所有分钟里最高的 0.5%。"); }
+  else if (L.tier === "B" && !d.stale){ sig.className = "card idle"; $("act").textContent = "不下注";
+    $("why").textContent = `B 档（偏${up ? "涨" : "跌"}）：把握程度在最高的 0.5% 到 1% 之间，胜率只在平衡线附近。`; }
+  else { sig.className = "card idle"; $("act").textContent = "不下注"; $("why").textContent = d.stale ? "数据未更新。" : `模型略偏${up ? "涨" : "跌"}，但把握程度不够。`; }
+  $("k-p").textContent = pct(L.p); $("k-pct").textContent = "高于 " + pct(L.conf_pct, 0);
+  $("k-thr").textContent = "≥" + pct(L.thr5) + " 或 ≤" + pct(1 - L.thr5);
+  $("k-mark").textContent = px(L.mark0);
+  if (L.tier === "A" && L.ts !== lastSigTs && !d.stale){ if (lastSigTs !== null || (S.now - L.ts) < 60) { beep(3); } lastSigTs = L.ts; }
+  if (lastSigTs === null) lastSigTs = L.tier === "A" ? L.ts : 0;
+
+  const st = S.stats.since, a = st.A, b = st.B;
+  const line = (x) => x.n ? `${x.wins} 胜 ${x.n - x.wins} 负 · 盈亏 ${x.units >= 0 ? "+" : "−"}${Math.abs(x.units).toFixed(1)}` : "还没有到期的信号";
+  $("s-a").textContent = a.n ? pct(a.win) : "—"; $("s-a-t").textContent = "A 档 · " + line(a);
+  $("s-b").textContent = b.n ? pct(b.win) : "—"; $("s-b-t").textContent = "B 档 · " + line(b);
+  const bt = S.model.bt;
+  $("s-note").textContent = `盈亏平衡 ${pct(S.model.breakeven)} · 回测 A 档 ${pct(bt.win)}，晚 1 分钟 ${pct(bt.win_d1)}（${bt.bets.toLocaleString()} 注）· 模型训练截止 ${S.model.trained_to.slice(0, 10)}。几十注的胜率波动很大，不足以判断信号好坏。`;
+
+  $("strip").innerHTML = S.bars.map(x => { const r = x.win == null ? "p" : x.win ? "w" : "l";
+    return `<i class="${x.tier} ${x.tier ? r : ""}" title="${fmtT(x.ts)} ${x.tier ? x.tier + " 档 " + (x.side > 0 ? "买涨" : "买跌") + (x.win == null ? " 未到期" : x.win ? " 猜对" : " 猜错") : "无信号"}"></i>`; }).join("");
+  $("tb").tBodies[0].innerHTML = S.signals.map(x => `<tr><td>${fmtDT(x.ts)}</td><td><span class="pill ${x.side > 0 ? "up" : "down"}">${x.side > 0 ? "买涨 ↑" : "买跌 ↓"}</span></td><td>${x.tier}</td><td>${x.tier === "A" ? "第 " + x.wave + " 个" : ""}</td><td>${pct(x.p)}</td><td>${px(x.mark0)}</td><td>${px(x.mark10)}</td><td class="${x.win == null ? "" : x.win ? "w" : "l"}">${x.win == null ? "未到期" : x.win ? "✓ 猜对" : "✗ 猜错"}</td></tr>`).join("");
+}
+
+function tick(){
+  const now = Date.now() / 1000 + skew, nxt = Math.ceil(now / 60) * 60, left = Math.max(0, Math.round(nxt - now));
+  $("cd").textContent = String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0");
+  $("cd-t").textContent = `下一次判断在 ${fmtT(nxt)}，整分钟后约 10 秒出结果`;
+  if (S && S.latest){
+    const age = now - S.latest.ts, isA = S.latest.tier === "A" && !S.data.stale;
+    $("fresh").style.width = isA ? Math.max(0, 100 - age / 60 * 100) + "%" : "0%";
+    $("fresh-t").textContent = isA ? (age <= 60 ? `信号已出现 ${Math.round(age)} 秒，请在 ${Math.max(0, Math.round(60 - age))} 秒内下单` : "信号已过时，等下一个") : "";
+    if (isA && age > 60){ $("sig").className = "card idle"; $("act").textContent = "已过时"; }
+  }
+}
+poll(); setInterval(poll, 1500); setInterval(tick, 250);
+</script>
+</body>
+</html>

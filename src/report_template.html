@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10 分钟 K 线涨跌因子研究</title>
+<meta name="claude:search" content="一份量化研究报告，检验现货与合约共一百多个候选因子对 BTC、ETH、SOL 下一根 10 分钟 K 线涨跌方向的预测力，在 OKX 的 BTC 永续合约上做带手续费的回测，并按币安事件合约 80% 赔率的口径评估胜率。包含因子秩 IC 排名、分层上涨概率、资金费率与持仓量因子、回测收益曲线与成本对比，以图表和可滚动表格呈现。也可称为短周期因子检验、日内反转因子分析。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* 版式：单栏研究报告，正文 68 字宽，图表与表格可略宽；数字一律等宽 */
+  --paper:#f6f7f9; --card:#ffffff; --ink:#15202b; --muted:#5d6b7a; --rule:#dfe4ea;
+  --accent:#257de0; --accent2:#f47230; --accent3:#00b894; --soft:#e9f1fc;
+  --good:#0a7d33; --bad:#c0392b;
+  --display:"Noto Serif SC","Songti SC","STSong",serif;
+  --body:-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:"IBM Plex Mono","SF Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --paper:#11161c; --card:#182028; --ink:#e8edf2; --muted:#93a1b0; --rule:#2a343f;
+    --accent:#338ced; --accent2:#e76624; --accent3:#00a888; --soft:#1b2a3d;
+    --good:#3ecf6e; --bad:#ef6b5e;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --paper:#11161c; --card:#182028; --ink:#e8edf2; --muted:#93a1b0; --rule:#2a343f;
+  --accent:#338ced; --accent2:#e76624; --accent3:#00a888; --soft:#1b2a3d;
+  --good:#3ecf6e; --bad:#ef6b5e;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.75}
+main{max-width:860px;margin:0 auto;padding:48px 20px 80px;display:flex;flex-direction:column;gap:40px}
+header .kicker{font-family:var(--mono);font-size:12.5px;color:var(--muted);letter-spacing:.04em}
+h1{font-family:var(--display);font-size:34px;line-height:1.25;margin:10px 0 14px;text-wrap:balance}
+h2{font-family:var(--display);font-size:22px;line-height:1.35;margin:0 0 6px;text-wrap:balance}
+h3{font-size:15px;margin:0 0 4px}
+p{margin:0 0 12px;max-width:68ch}
+.lede{font-size:17.5px}
+.muted{color:var(--muted)} .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+section{display:flex;flex-direction:column;gap:14px}
+.verdict{background:var(--card);border:1px solid var(--rule);border-left:4px solid var(--accent);border-radius:6px;padding:20px 22px}
+.verdict ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.tile{background:var(--card);border:1px solid var(--rule);border-radius:6px;padding:14px 16px}
+.tile b{display:block;font-family:var(--mono);font-size:26px;font-weight:500;line-height:1.2;font-variant-numeric:tabular-nums}
+.tile span{font-size:13px;color:var(--muted);line-height:1.45;display:block;margin-top:4px}
+figure{margin:0;background:var(--card);border:1px solid var(--rule);border-radius:6px;padding:18px 18px 12px}
+figcaption{font-size:13px;color:var(--muted);margin-top:8px;line-height:1.55}
+figure h3{margin-bottom:2px} figure .sub{font-size:13px;color:var(--muted);margin-bottom:10px}
+.chart{width:100%;overflow-x:auto} .chart svg{display:block;width:100%;height:auto;min-width:520px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--muted);margin-bottom:6px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.two .chart svg{min-width:280px}
+.tablewrap{overflow:auto;max-height:560px;border:1px solid var(--rule);border-radius:6px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap}
+th{position:sticky;top:0;background:var(--card);font-weight:600;font-size:12.5px;color:var(--muted);z-index:1}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+td{font-family:var(--mono);font-variant-numeric:tabular-nums}
+td:nth-child(2){font-family:var(--body)}
+.pill{display:inline-block;font-family:var(--body);font-size:12px;padding:1px 8px;border-radius:10px;background:var(--soft);color:var(--ink)}
+.flt{display:flex;flex-wrap:wrap;gap:8px}
+.flt button{font:inherit;font-size:13px;padding:4px 12px;border-radius:14px;border:1px solid var(--rule);background:var(--card);color:var(--ink);cursor:pointer}
+.flt button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.flt button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--paper);font-size:12.5px;line-height:1.5;padding:6px 10px;border-radius:5px;opacity:0;transition:opacity .08s;z-index:10;max-width:260px;white-space:pre-line}
+ul.plain{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:6px;max-width:68ch}
+code{font-family:var(--mono);font-size:.9em;background:var(--soft);padding:1px 5px;border-radius:3px}
+svg text{font-family:var(--body);fill:var(--muted);font-size:12px}
+svg .val{fill:var(--ink);font-family:var(--mono);font-size:11.5px}
+svg .grid{stroke:var(--rule);stroke-width:1} svg .axis{stroke:var(--muted);stroke-width:1}
+@media (prefers-reduced-motion: reduce){#tip{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker">币安现货与永续 · BTC / ETH / SOL · OKX 的 BTC 永续回测 · 2024-01 至 2026-11 · 每品种约 15.2 万根 10 分钟 K 线</div>
+  <h1>10 分钟 K 线的涨跌，哪些因子能提前看出来</h1>
+  <p class="lede">用 1 分钟数据合成 10 分钟 K 线，构建 7 大类 83 个候选因子，检验它们对<strong>下一根</strong> K 线涨跌方向的预测力。所有因子只用到当前 K 线收盘为止的信息。</p>
+</header>
+
+<section class="verdict">
+  <h2>结论</h2>
+  <ol>
+    <li><strong>对币安 BTC 事件合约（标记价格结算，赔率 80%）：有优势，但很薄，只能挑着下。</strong>盈亏平衡胜率是 55.6%。每根都下注的胜率只有 52%，每注平均亏 6%。只在模型最有把握的 5% 时刻下注（每天约 7 注），样本外胜率约 57.5%，每注期望收益约 +3.5%；22 个月里 18 个月高于平衡线。详见第八节。</li>
+    <li><strong>再加盘口深度和逐笔成交，胜率没有提高。</strong>盘口挂单失衡本身是个真信号，但加进模型后前 5% 档的胜率仍是 57.5% 左右，晚 1 分钟下单时还略低。57% 到 58% 大概就是公开数据在 10 分钟级别能做到的上限。详见第九节。</li>
+    <li><strong>方向可以预测，但只有一点点。</strong>最好的多因子模型在样本外把猜对率从 50% 提到 52.4%；在它最有把握的 10% 时刻，猜对率约 55%。</li>
+    <li><strong>真正起作用的只有一件事：短周期反转。</strong>过去 10 到 60 分钟涨得越多，下一根越容易跌，反之亦然。RSI、均线偏离、VWAP 偏离、连涨连跌根数、主动买入占比，都是这一个信号的不同写法。</li>
+    <li><strong>成交量、波动率、时段对方向没有预测力</strong>，它们预测的是下一根的波动幅度（秩相关 0.2 到 0.4），不是涨跌。</li>
+    <li><strong>加入合约数据有小幅提升。</strong>资金费率和基差对方向没用；大户持仓多空比的变化、增仓与涨跌的组合带来一点新信息，样本外秩 IC 从 0.047 升到 0.056，最强 1% 时刻的猜对率从 56% 升到 60%。</li>
+    <li><strong>在 OKX 的 BTC 永续上回测，扣费后全部亏损。</strong>信号本身在 OKX 上同样成立，零费用时每笔赚 1 到 4 个基点；按吃单费率每笔净亏 6 到 9 个基点，按挂单费率也只是打平到小亏。</li>
+    <li><strong>做普通现货或合约，这点优势覆盖不了手续费；</strong>它的特点是胜率偏得多、平均收益偏得少，所以更适合只看对错的事件合约。</li>
+  </ol>
+</section>
+
+<section>
+  <div class="tiles" id="tiles"></div>
+</section>
+
+<section>
+  <h2>一、单因子排名：前排全是反转</h2>
+  <p>衡量指标是秩 IC：因子值与下一根收益的排序相关系数，按月计算后取平均。负值表示因子越高、下一根越容易跌。下图是绝对值最大的 24 个因子，三个品种平均。</p>
+  <figure>
+    <h3>秩 IC 最大的 24 个因子</h3>
+    <div class="sub">三品种平均月度秩 IC；条形右侧为因子所属类别</div>
+    <div class="chart" id="c-ic"></div>
+    <figcaption>前 24 名里 23 个为负，方向全部是“涨多了回落、跌多了反弹”。唯一为正的 down_semivar_6（近 1 小时下跌波动占比）是同一件事的镜像。这些因子在 35 个月里几乎每个月方向都相同。</figcaption>
+  </figure>
+  <p>这些因子彼此高度相关（rsi_6 与 ema_dev_12 的秩相关 0.96，与 ret_6 为 0.83）。控制住 rsi_6 和 ret_1 之后，剩余因子里增量最大的是主动买卖占比一类（增量 IC 约 0.01），其余都接近零。</p>
+</section>
+
+<section>
+  <h2>二、因子越极端，下一根反向的概率越高</h2>
+  <p>把每个因子从低到高分成 10 组，看下一根 K 线上涨的比例。关系接近单调：近期跌得最多的一组，下一根上涨概率约 54.7%；涨得最多的一组约 44.8%。</p>
+  <figure>
+    <h3>按因子十分位分组后，下一根上涨的概率</h3>
+    <div class="legend" id="lg-dec"></div>
+    <div class="chart" id="c-dec"></div>
+    <figcaption>第 1 组为因子值最低（近期最弱 / 主动卖出最多），第 10 组最高。虚线为 50%。</figcaption>
+  </figure>
+  <p><strong>一个需要注意的细节：</strong>涨跌概率偏了近 5 个百分点，但各组的平均收益只差不到 1 个基点。原因是反转多发生在小波动上，赢的次数多但每次赢得少；而大幅波动的那几根更容易延续，输的次数少但每次输得多。只看胜率会高估这个信号的价值。</p>
+</section>
+
+<section>
+  <h2>三、什么环境下反转更强</h2>
+  <div class="two">
+    <figure>
+      <h3>按当根相对成交量分组</h3>
+      <div class="sub">rsi_6 的秩 IC 绝对值，低量 → 高量</div>
+      <div class="chart" id="c-vol"></div>
+      <figcaption>放量的 K 线之后，反转明显更强；缩量时信号减半。</figcaption>
+    </figure>
+    <figure>
+      <h3>工作日与周末</h3>
+      <div class="sub">各因子秩 IC 绝对值</div>
+      <div class="legend" id="lg-wk"></div>
+      <div class="chart" id="c-wk"></div>
+      <figcaption>周末的反转强度约为工作日的 1.7 倍，五个因子一致。</figcaption>
+    </figure>
+  </div>
+  <p>波动率高低对反转强度影响不大（各分位 IC 在 -0.040 到 -0.051 之间）。按半年度看，2024 上半年到 2026 下半年信号一直存在，没有衰减的迹象。</p>
+  <figure>
+    <h3>时段只影响波动幅度，不影响方向</h3>
+    <div class="sub">各 UTC 小时内，10 分钟 K 线涨跌幅绝对值的均值（基点），三品种合并</div>
+    <div class="chart" id="c-hour"></div>
+    <figcaption>UTC 13 到 16 点（美股开盘前后，北京时间 21 到 24 点）波动最大。各小时的平均涨跌方向没有一个通过显著性检验：144 个时段里 |t| 大于 2 的有 5 到 8 个，与纯随机的期望值 6.5 个相当；只用时间特征训练的模型，样本外猜对率与抛硬币没有差别。</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>四、把所有因子合起来，样本外能到多少</h2>
+  <p>用全部 83 个因子训练两个模型（逻辑回归、梯度提升树），训练集只用测试季度之前的数据，每季度重训一次，测试期为 2025 年 1 月到 2026 年 11 月，共约 30 万个样本。</p>
+  <div class="tablewrap" style="max-height:none"><table id="t-ml"></table></div>
+  <figure>
+    <h3>梯度提升模型的样本外月度秩 IC</h3>
+    <div class="sub">2025-01 至 2026-11，23 个月全部为正</div>
+    <div class="chart" id="c-mic"></div>
+  </figure>
+  <p>合成模型只比单个 rsi_6 略好（秩 IC 0.048 对 0.043），再次说明这些因子表达的是同一个信号。逐类剔除或只保留一类因子的结果如下：任何一类价格或订单流因子单独使用都能拿到大部分效果，剔除任何一类也几乎不掉。</p>
+  <div class="tablewrap" style="max-height:none"><table id="t-abl"></table></div>
+</section>
+
+<section>
+  <h2>五、和交易成本放在一起看</h2>
+  <p>按模型的把握程度（预测概率偏离 50% 的幅度）把样本外的时刻分组，按预测方向持有一根 K 线：</p>
+  <div class="tablewrap" style="max-height:none"><table id="t-conf"></table></div>
+  <p>把握越大确实越准，但最强的 1% 时刻每笔也只有约 2 个基点的毛收益；如果晚 1 分钟进场，只剩不到 1 个基点，说明相当一部分收益出现在收盘后的第一分钟里。现货常规吃单费率每边约 10 个基点，一买一卖约 20 个基点，是这点优势的十倍。</p>
+  <ul class="plain">
+    <li><strong>可以怎么用：</strong>作为挂单方向和进出场时机的参考。比如本来就要买入，在短线超跌、放量之后的时刻下单，统计上略占便宜。</li>
+    <li><strong>不要怎么用：</strong>直接按信号吃单做 10 分钟来回，扣费后是稳定亏损。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>六、加入合约数据：资金费率、基差、持仓量、多空比</h2>
+  <p>用币安 U 本位永续的公开数据新增 51 个因子，分三类：资金费率与基差（溢价指数、已结算和预估的资金费率、距结算的时间）、持仓量与多空比（5 分钟持仓快照、大户与全体账户的多空比）、合约订单流（合约主动买卖占比、合约相对现货的涨跌与成交量）。检验口径与前面相同。</p>
+  <div class="tablewrap" style="max-height:none"><table id="t-fml"></table></div>
+  <figure>
+    <h3>加入合约因子前后，样本外月度秩 IC</h3>
+    <div class="legend"><span><i style="background:var(--accent)"></i>只用现货因子</span><span><i style="background:var(--accent2)"></i>现货 + 合约因子</span></div>
+    <div class="chart" id="c-fmic"></div>
+    <figcaption>23 个月里有 22 个月加入合约因子后更高。提升主要来自持仓量与多空比这一类。</figcaption>
+  </figure>
+  <ul class="plain">
+    <li><strong>资金费率和基差对方向没用。</strong>单独的秩 IC 都在 0.011 以下，样本内外方向还不一致；只用这一类训练的模型猜对率 50.5%。它们预测的是波动幅度。</li>
+    <li><strong>持仓量本身的增减没用，</strong>和价格组合起来才有一点信息：上一根大跌且同时增仓，下一根上涨概率 52.7%，平均 +0.55 个基点（t 值 3.1）；大跌减仓时为 51.8%，平均收益接近零。</li>
+    <li><strong>大户持仓多空比的变化是唯一带新信息的因子。</strong>控制住反转信号后增量 IC 约 0.016，三个品种同向。它对时间很敏感：快照晚 5 分钟拿到，IC 从 0.022 降到 0.009。</li>
+    <li><strong>合约领先现货的效应 1 分钟内消失。</strong>合约比现货多涨的部分，现货下一根会补上（IC 0.017）；晚 1 分钟进场后 IC 为 0。</li>
+    <li><strong>待验证：</strong>资金费率结算前 30 分钟，预估费率最高的五分之一时刻，下一根平均跌 1.5 个基点（t 值 −3.3）。这是 20 个分组里挑出的一个，可能是巧合。</li>
+  </ul>
+  <h3>合约因子明细</h3>
+  <p class="muted" style="font-size:14px">“增量 IC”是控制 rsi_6 和 ret_1 之后的秩 IC；“快照晚 5 分钟”只对持仓量与多空比类因子计算。</p>
+  <div class="tablewrap" style="max-height:420px"><table id="t-ffac"></table></div>
+</section>
+
+<section>
+  <h2>七、在 OKX 的 BTC 永续合约上回测</h2>
+  <p>换一家交易所、换成可以做空的永续合约，只用 BTC。数据来自 OKX 公开行情接口的 1 分钟 K 线，2024-01 至 2026-11，无缺失。OKX 的 K 线不含主动买卖额，所以只用价格和成交量类因子。</p>
+  <h3>信号在 OKX 上同样成立</h3>
+  <div class="tablewrap" style="max-height:none"><table id="t-orep"></table></div>
+  <h3>回测结果</h3>
+  <p>两种信号：短线 RSI 规则，以及只用 OKX 数据滚动训练的模型（2025 年起）。信号进入过去 30 天最极端的 10%、5%、1% 时反向开仓，阈值只用历史数据。平仓方式三种：持有 1 根、持有 6 根、回到中位再平。手续费按 OKX 永续普通档，吃单每边 0.05%，挂单每边 0.02%。下表假设收盘瞬间按收盘价成交。</p>
+  <div class="tablewrap" style="max-height:none"><table id="t-obt"></table></div>
+  <figure>
+    <h3>RSI 规则（最极端 5%，回到中位平仓）的累计收益</h3>
+    <div class="sub">BTC 永续，1 倍杠杆，累计对数收益（%），2024-02 至 2026-11</div>
+    <div class="legend"><span><i style="background:var(--accent3)"></i>零费用</span><span><i style="background:var(--accent)"></i>挂单费 0.02%</span><span><i style="background:var(--accent2)"></i>吃单费 0.05%</span></div>
+    <div class="chart" id="c-eq"></div>
+    <figcaption>零费用时曲线稳定向上，说明信号是真的；加上费用后方向反过来。手续费是决定性的。</figcaption>
+  </figure>
+  <h3>挂单能不能解决</h3>
+  <p>用 K 线近似模拟：信号出现时在收盘价挂限价单，下一根 K 线内价格穿过挂单价才算成交，持有到该根收盘。这个模拟不考虑排队，仍然偏乐观。</p>
+  <div class="tablewrap" style="max-height:none"><table id="t-omk"></table></div>
+  <p>挂单约 95% 能成交，但成交的那些平均不赚钱；没成交的 5% 正是价格直接朝有利方向走掉的那些，平均错过 13 到 25 个基点。这就是逆向选择：挂单只会在行情对你不利时成交。按挂单费率算，每笔净亏 3 到 4 个基点。</p>
+</section>
+
+<section>
+  <h2>八、按事件合约的口径：币安 BTC，标记价格结算，赔率 80%</h2>
+  <p>事件合约只看到期时标记价格比下单时高还是低，猜对净赚 80%，猜错亏掉本金。没有按成交额收的手续费，所以要比的是胜率和盈亏平衡胜率 1 ÷ 1.8 = 55.6%。以下只用 BTC，涨跌按币安永续的标记价格判定，平盘按亏算，样本外区间为 2025-02 至 2026-11，共 22 个月。</p>
+  <div class="tiles" id="e-tiles"></div>
+  <figure>
+    <h3>只在模型最有把握的时刻下注，胜率能到多少</h3>
+    <div class="sub">10 分钟到期；横轴是下注的挑剔程度，竖线为 95% 置信区间，虚线为盈亏平衡胜率 55.6%</div>
+    <div class="legend"><span><i style="background:var(--accent)"></i>收盘后立刻下单</span><span><i style="background:var(--accent2)"></i>晚 1 分钟下单</span></div>
+    <div class="chart" id="c-ewin"></div>
+    <figcaption>越挑剔胜率越高，但注数也越少、区间越宽。前 10% 开始越过平衡线，前 5% 的区间下限才离开平衡线。</figcaption>
+  </figure>
+  <div class="tablewrap" style="max-height:none"><table id="t-evt"></table></div>
+  <p class="muted" style="font-size:14px">“累计盈亏”和“最大回撤”以每注押 1 个单位计。阈值取过去 30 天模型把握程度的滚动分位，只用历史数据。</p>
+  <div class="two">
+    <figure>
+      <h3>前 5% 档的逐月胜率</h3>
+      <div class="sub">每月约 210 注；虚线为 55.6%</div>
+      <div class="chart" id="c-emon"></div>
+      <figcaption>22 个月里 18 个月高于平衡线，最差的月份约 50%。单月 200 多注的胜率本身就会上下波动约 3 个百分点。</figcaption>
+    </figure>
+    <figure>
+      <h3>累计盈亏（每注 1 个单位）</h3>
+      <div class="legend"><span><i style="background:var(--accent)"></i>前 5%</span><span><i style="background:var(--accent2)"></i>前 10%</span><span><i style="background:var(--accent3)"></i>前 1%</span></div>
+      <div class="chart" id="c-eeq"></div>
+      <figcaption>前 5% 档 4,606 注累计 +160 个单位，期间最大回撤 28 个单位。</figcaption>
+    </figure>
+  </div>
+  <h3>几个检验</h3>
+  <div class="tablewrap" style="max-height:none"><table id="t-evar"></table></div>
+  <ul class="plain">
+    <li><strong>两种训练方式结果一致。</strong>用三个品种的现货涨跌训练、再按标记价格判输赢，和只用 BTC 的标记价格涨跌训练，前 5% 档的胜率都是 57.5% 左右。现货与标记价格的 10 分钟涨跌方向有 97.3% 的时候一致。</li>
+    <li><strong>不要用“合约最新价与标记价格的偏离”。</strong>这个偏离在收盘那一刻对标记价格方向的秩 IC 有 0.04，但晚 1 分钟下单就变成 0。把它加进模型，前 5% 档的胜率反而从 57.5% 降到 56.4%，晚 1 分钟降到 54.4%，低于平衡线。</li>
+    <li><strong>下单要快。</strong>主模型晚 1 分钟，前 5% 档胜率 57.1%；晚 2 分钟 56.3%，每注期望从 +3.5% 降到 +1.4%。</li>
+    <li><strong>只看 RSI 的简单规则不够。</strong>最好的一档胜率 55.5%，正好在平衡线上。需要多因子模型才能越线。</li>
+    <li><strong>30 分钟和 60 分钟档没有稳定的结论。</strong>一种训练方式下 60 分钟档前 5% 的胜率是 59.5%，另一种只有 54% 到 56%。两次结果不一致，不能当作依据。</li>
+    <li><strong>模型在极端处偏自信。</strong>它给出 57.5% 上涨概率的那些时刻，实际上涨 55.7%。按把握程度排序是可靠的，直接把它输出的概率当胜率用会高估。</li>
+  </ul>
+  <h3>怎么用，以及风险</h3>
+  <ul class="plain">
+    <li><strong>每注金额要小。</strong>按 57.5% 的胜率，凯利公式给出的上限是本金的 4.4%；考虑到胜率的置信区间下限接近平衡线，实际用它的四分之一到一半（约 1% 到 2%）更稳妥。</li>
+    <li><strong>优势对赔率很敏感。</strong>赔率降到 75%，平衡线升到 57.1%，前 5% 档基本归零；赔率 85% 时每注期望约 +6%。</li>
+    <li><strong>没有覆盖的地方：</strong>这里用 1 分钟 K 线的收盘价近似下单时的标记价格，实际下单时刻在分钟内任意一点；平台的单注上限、下注间隔限制和赔率调整没有计入。</li>
+    <li><strong>样本外只有 22 个月，</strong>前 5% 档比平衡线高出的 1.9 个百分点大约是 2.6 倍标准误，统计上成立但不算宽裕。建议先小额实盘跑一两个月，核对实际胜率是否落在 56% 到 59% 之间。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>九、再加盘口深度和逐笔成交</h2>
+  <p>数据来自币安永续的公开历史文件：逐笔成交（每天约 180 万笔，共 1065 天）和盘口深度快照（约每 30 秒一次，买卖两侧在 ±1% 到 ±5% 范围内的累计挂单金额）。由此构建 34 个逐笔成交因子和 23 个盘口深度因子，口径与第八节相同：只做 BTC、10 分钟到期、按标记价格判输赢。</p>
+  <h3>加进模型后，胜率没有变化</h3>
+  <div class="tablewrap" style="max-height:none"><table id="t-mic"></table></div>
+  <p class="muted" style="font-size:14px">四个模型在完全相同的样本上训练和评估，每个都是三次训练取平均。前 5% 档每个模型约 4,600 注，胜率的标准误约 0.7 个百分点，表中 0.4 个百分点以内的差异都在偶然波动范围内。</p>
+  <ul class="plain">
+    <li><strong>立刻下单时差不多，晚 1 分钟时反而略差。</strong>原模型前 5% 档晚 1 分钟的胜率是 57.1%，加了新因子的三个模型在 56.3% 到 56.7% 之间。</li>
+    <li><strong>逐笔成交提高了整体排序能力，但靠的是瞬间信息。</strong>全体样本的秩 IC 从 0.052 升到 0.055，晚 1 分钟后却从 0.044 降到 0.040。提升来自棒尾 10 秒的成交方向这类因子，它们过 1 分钟就失效甚至反向。</li>
+  </ul>
+  <h3>单因子层面的发现</h3>
+  <ul class="plain">
+    <li><strong>盘口挂单失衡是真信号。</strong>±1% 范围内买盘挂单比卖盘多时，下一根更容易涨：秩 IC +0.040，35 个月里 33 个月方向一致，挂单最偏卖的十分之一时刻上涨率 46.5%，最偏买的十分之一 52.9%。晚 1 分钟仍有 0.030。</li>
+    <li><strong>但它带来的新信息有限。</strong>控制反转信号后增量 IC 只有 0.013。原因是跌多了以后下方挂单自然变厚，它和反转信号大部分重叠。</li>
+    <li><strong>逐笔成交因子是已有信号的重复。</strong>笔数失衡、大单失衡、小单失衡的 IC 在 −0.03 到 −0.04，控制反转后增量都在 0.01 以下，和主动买卖占比是同一件事。大单和小单的方向没有区别，都是“买得多之后回落”。</li>
+    <li><strong>大单占比、成交密集度、买卖成交均价差只预测波动幅度，</strong>对方向的 IC 接近 0。</li>
+  </ul>
+  <p><strong>数据的局限：</strong>±0.2% 这一近档从 2026 年 1 月才开始提供，历史太短没有纳入主检验；在仅有的 11 个月里它不如 ±1% 档（IC 0.033 对 0.052）。最优买卖价的逐笔报价 2024 年后不再公开，所以最优价档位的排队、撤单行为没有检验。</p>
+  <h3>因子明细</h3>
+  <div class="tablewrap" style="max-height:420px"><table id="t-micf"></table></div>
+</section>
+
+<section>
+  <h2>十、全部 83 个现货因子</h2>
+  <p>按秩 IC 绝对值排序。“最小 |t|”是三个品种中最弱那个的月度 IC t 值，大于 3 可视为稳健。“错位切分”指把 K 线起点平移 5 分钟后重算，用来排除整点效应。“隔 1 分钟”指收盘后等 1 分钟再进场，用来排除盘口跳动造成的假反转。</p>
+  <div class="flt" id="flt" role="group" aria-label="按因子类别筛选"></div>
+  <div class="tablewrap"><table id="t-all"></table></div>
+</section>
+
+<section>
+  <h2>方法与局限</h2>
+  <ul class="plain">
+    <li><strong>数据：</strong>币安公开的现货 1 分钟 K 线（BTCUSDT、ETHUSDT、SOLUSDT），2024-01-01 至 2026-11-30，三个品种均无缺失分钟。10 分钟 K 线由 1 分钟数据合成，前 9 天用于因子预热。</li>
+    <li><strong>标签：</strong>下一根 10 分钟 K 线的收盘对收盘对数收益。样本内为 2025 年 7 月之前，之后为样本外。</li>
+    <li><strong>因子类别：</strong>动量反转、K 线形态、波动率、成交量、订单流（主动买卖额、VWAP 偏离）、技术指标、跨品种（领先品种的涨跌与买卖占比）。</li>
+    <li><strong>合约数据：</strong>币安 U 本位永续的资金费率、溢价指数 1 分钟 K 线、合约 1 分钟 K 线、5 分钟持仓量与多空比快照。持仓快照默认按时间戳当刻可得处理，并另算了晚 5 分钟的版本。</li>
+    <li><strong>OKX 回测：</strong>只做 BTC 永续，1 倍杠杆，未计资金费、滑点和买卖价差。多种参数组合都列出，没有挑选。</li>
+    <li><strong>盘口与逐笔：</strong>币安永续的逐笔成交和约 30 秒一次的盘口深度快照，盘口取收盘时刻之前最近一次快照。</li>
+    <li><strong>没有覆盖的信息：</strong>最优买卖价的逐笔报价、爆仓数据、新闻事件。</li>
+    <li><strong>因子检验只有三个高度相关的品种，</strong>结论不一定适用于小市值币种或其他市场。A 股、期货有涨跌停、隔夜跳空和不同的费率结构，需要单独检验。</li>
+    <li><strong>收益为毛收益，</strong>未扣手续费、滑点和价差。</li>
+  </ul>
+</section>
+</main>
+<div id="tip" role="status"></div>
+
+<script>
+const D = __DATA__;
+const NS = "http://www.w3.org/2000/svg";
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const tip = document.getElementById("tip");
+function el(tag, attrs, parent, text){
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function hover(node, text){
+  node.addEventListener("pointermove", ev => {
+    tip.textContent = text; tip.style.opacity = 1;
+    const x = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8);
+    tip.style.left = x + "px"; tip.style.top = (ev.clientY + 14) + "px";
+  });
+  node.addEventListener("pointerleave", () => tip.style.opacity = 0);
+}
+function svg(id, w, h){
+  const host = document.getElementById(id); host.innerHTML = "";
+  return el("svg", {viewBox:`0 0 ${w} ${h}`, role:"img"}, host);
+}
+const f4 = v => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(4);
+const pct = v => (v * 100).toFixed(1) + "%";
+
+/* ---- 指标卡 ---- */
+const ml = D.ml["梯度提升(全部因子)"];
+const c99 = D.confidence[D.confidence.length - 1];
+document.getElementById("tiles").innerHTML = [
+  [pct(ml.acc), "多因子模型样本外猜对率（随机为 50%）"],
+  [pct((ml.top_hit + ml.bot_hit) / 2), "模型最有把握的两端各 10% 时刻的猜对率"],
+  [ml.ic.toFixed(3), "样本外秩 IC，23 个月全部为正"],
+  [c99.gross_bps.toFixed(1) + " 基点", "信号最强 1% 时刻的每笔毛收益；来回吃单费约 20 基点"],
+].map(t => `<div class="tile"><b>${t[0]}</b><span>${t[1]}</span></div>`).join("");
+
+/* ---- 图 1：IC 横向条形 ---- */
+(function(){
+  const rows = D.factors.slice(0, 24);
+  const W = 820, rh = 22, top = 8, left = 150, right = 110, H = top + rows.length * rh + 28;
+  const s = svg("c-ic", W, H);
+  const max = 0.06, mid = left + (W - left - right) * (max / (max + 0.045));
+  const sc = v => mid + v / max * (mid - left);
+  [-0.04, -0.02, 0, 0.02, 0.04].forEach(t => {
+    el("line", {x1:sc(t), x2:sc(t), y1:top, y2:H - 24, class: t === 0 ? "axis" : "grid"}, s);
+    el("text", {x:sc(t), y:H - 8, "text-anchor":"middle"}, s, t === 0 ? "0" : (t > 0 ? "+" : "−") + Math.abs(t).toFixed(2));
+  });
+  rows.forEach((r, i) => {
+    const y = top + i * rh, v = r.ic_mean, x0 = Math.min(sc(0), sc(v)), w = Math.abs(sc(v) - sc(0));
+    el("text", {x:left - 8, y:y + 15, "text-anchor":"end", style:"font-family:var(--mono);fill:var(--ink)"}, s, r.factor);
+    el("rect", {x:x0, y:y + 4, width:w, height:rh - 8, rx:3, fill: v < 0 ? css("--accent") : css("--accent2")}, s);
+    el("text", {x: v < 0 ? x0 - 6 : x0 + w + 6, y:y + 15, "text-anchor": v < 0 ? "end" : "start", class:"val"}, s, f4(v));
+    el("text", {x:W - right + 46, y:y + 15}, s, r.family);
+    const hit = el("rect", {x:0, y:y, width:W, height:rh, fill:"transparent"}, s);
+    hover(hit, `${r.factor}（${r.family}）\nBTC ${f4(r.ic_BTC)}  ETH ${f4(r.ic_ETH)}  SOL ${f4(r.ic_SOL)}\n样本外 ${f4(r.ic_oos)}  同向月份 ${pct(r.pos_months)}`);
+  });
+})();
+
+/* ---- 图 2：十分位上涨概率 ---- */
+(function(){
+  const series = [["rsi_6","近 1 小时强弱（rsi_6）","--accent"],["ret_1","上一根涨跌幅（ret_1）","--accent2"],["imb_1","主动买入占比（imb_1）","--accent3"]];
+  document.getElementById("lg-dec").innerHTML = series.map(x => `<span><i style="background:var(${x[2]})"></i>${x[1]}</span>`).join("");
+  const W = 820, H = 300, L = 52, Rm = 70, T = 14, B = 36;
+  const s = svg("c-dec", W, H);
+  const y0 = 0.44, y1 = 0.56, sx = i => L + i * (W - L - Rm) / 9, sy = v => T + (y1 - v) / (y1 - y0) * (H - T - B);
+  for (let t = 0.44; t <= 0.561; t += 0.02){
+    el("line", {x1:L, x2:W - Rm, y1:sy(t), y2:sy(t), class:"grid", "stroke-dasharray": Math.abs(t - 0.5) < 1e-6 ? "4 4" : "", style: Math.abs(t - 0.5) < 1e-6 ? "stroke:var(--muted)" : ""}, s);
+    el("text", {x:L - 8, y:sy(t) + 4, "text-anchor":"end"}, s, (t * 100).toFixed(0) + "%");
+  }
+  for (let i = 0; i < 10; i++) el("text", {x:sx(i), y:H - 14, "text-anchor":"middle"}, s, "第 " + (i + 1) + " 组");
+  series.forEach(([k, name, col]) => {
+    const v = D.deciles[k].p_up, c = css(col);
+    el("path", {d: v.map((p, i) => (i ? "L" : "M") + sx(i) + " " + sy(p)).join(" "), fill:"none", stroke:c, "stroke-width":2}, s);
+    v.forEach((p, i) => {
+      const dot = el("circle", {cx:sx(i), cy:sy(p), r:4.5, fill:c, stroke:css("--card"), "stroke-width":2}, s);
+      const hit = el("circle", {cx:sx(i), cy:sy(p), r:12, fill:"transparent"}, s);
+      hover(hit, `${name}\n第 ${i + 1} 组：下一根上涨 ${pct(p)}\n平均收益 ${D.deciles[k].mean_bps[i].toFixed(2)} 基点`);
+    });
+  });
+  const r = D.deciles.rsi_6.p_up;
+  el("text", {x:sx(0) + 10, y:sy(r[0]) - 6, class:"val"}, s, pct(r[0]));
+  el("text", {x:sx(9) + 10, y:sy(r[9]) + 4, class:"val"}, s, pct(r[9]));
+})();
+
+/* ---- 通用竖条 ---- */
+function vbar(id, labels, groups, o){
+  const W = o.W || 400, H = o.H || 240, L = 46, Rm = 10, T = 18, B = 34;
+  const s = svg(id, W, H), max = o.max, sy = v => T + (1 - v / max) * (H - T - B);
+  (o.ticks || []).forEach(t => {
+    el("line", {x1:L, x2:W - Rm, y1:sy(t), y2:sy(t), class: t === 0 ? "axis" : "grid"}, s);
+    el("text", {x:L - 6, y:sy(t) + 4, "text-anchor":"end"}, s, o.fmt(t));
+  });
+  const bw = (W - L - Rm) / labels.length, gw = Math.min(bw * 0.72, o.maxBar || 60), w = gw / groups.length;
+  labels.forEach((lb, i) => {
+    const cx = L + bw * i + bw / 2;
+    if (!o.skipLabel || !o.skipLabel(i)) el("text", {x:cx, y:H - 12, "text-anchor":"middle"}, s, lb);
+    groups.forEach((g, j) => {
+      const v = g.values[i], x = cx - gw / 2 + j * w, y = sy(v);
+      el("rect", {x:x + 1, y:y, width:Math.max(w - 2, 1), height:Math.max(sy(0) - y, 0), rx:Math.min(3, w / 3), fill:css(g.color)}, s);
+      if (o.showVal) el("text", {x:x + w / 2, y:y - 5, "text-anchor":"middle", class:"val"}, s, o.fmt(v));
+      const hit = el("rect", {x:x, y:T, width:w, height:H - T - B, fill:"transparent"}, s);
+      hover(hit, `${o.tipLabel ? o.tipLabel(lb) : lb}${g.name ? "\n" + g.name : ""}\n${o.tipFmt ? o.tipFmt(v) : o.fmt(v)}`);
+    });
+  });
+}
+(function(){
+  const c = D.conditional_ic["相对成交量分位(低→高)"];
+  const v = [0,1,2,3,4].map(k => Math.abs(c[k].rsi_6));
+  vbar("c-vol", ["最低量","较低","中等","较高","最高量"], [{values:v, color:"--accent"}],
+    {max:0.06, ticks:[0,0.02,0.04,0.06], fmt:x => x.toFixed(2), showVal:true, tipFmt:x => "秩 IC 绝对值 " + x.toFixed(4)});
+  const w = D.conditional_ic["周末"], fs = ["rsi_6","vwap_dev_6","ret_1","imb_1","lead_ret_1"];
+  document.getElementById("lg-wk").innerHTML = `<span><i style="background:var(--accent)"></i>工作日</span><span><i style="background:var(--accent2)"></i>周末</span>`;
+  vbar("c-wk", fs, [{name:"工作日", values:fs.map(f => Math.abs(w[0][f])), color:"--accent"},{name:"周末", values:fs.map(f => Math.abs(w[1][f])), color:"--accent2"}],
+    {max:0.07, ticks:[0,0.02,0.04,0.06], fmt:x => x.toFixed(2), tipFmt:x => "秩 IC 绝对值 " + x.toFixed(4)});
+  vbar("c-hour", D.hourly.abs_bps.map((_, i) => i + "时"), [{values:D.hourly.abs_bps, color:"--accent"}],
+    {W:820, H:250, max:30, ticks:[0,10,20,30], fmt:x => x.toFixed(0), maxBar:22, tipLabel:l => "UTC " + l, tipFmt:x => "平均涨跌幅 " + x.toFixed(1) + " 基点",
+     skipLabel:i => i % 2 === 1});
+  const m = D.ml_monthly_ic;
+  vbar("c-mic", m.month.map(x => x.slice(2)), [{values:m.ic, color:"--accent"}],
+    {W:820, H:230, max:0.08, ticks:[0,0.02,0.04,0.06,0.08], fmt:x => x.toFixed(2), maxBar:22, tipFmt:x => "秩 IC " + x.toFixed(3), skipLabel:i => i % 3 !== 0});
+})();
+
+/* ---- 表格 ---- */
+function table(id, head, rows){
+  document.getElementById(id).innerHTML = "<thead><tr>" + head.map(h => `<th>${h}</th>`).join("") + "</tr></thead><tbody>" +
+    rows.map(r => "<tr>" + r.map(c => `<td>${c}</td>`).join("") + "</tr>").join("") + "</tbody>";
+}
+table("t-ml", ["模型", "", "猜对率", "AUC", "秩 IC", "隔 1 分钟 IC", "看涨端 10% 上涨率", "看跌端 10% 下跌率", "两端收益差（基点）"],
+  Object.entries(D.ml).map(([k, v]) => [k, "", pct(v.acc), v.auc.toFixed(4), v.ic.toFixed(4), v.ic_skip1m.toFixed(4), pct(v.top_hit), pct(v.bot_hit), v.ls_bps.toFixed(2)]));
+table("t-abl", ["使用的因子", "", "AUC", "秩 IC", "看涨端上涨率", "看跌端下跌率"],
+  D.ablation.map(r => [r.index, "", r.auc.toFixed(4), r.ic.toFixed(4), pct(r.top_hit), pct(r.bot_hit)]));
+const bn = {"0-50%":"把握最小的一半","50-80%":"50% 至 80% 分位","80-90%":"80% 至 90% 分位","90-95%":"90% 至 95% 分位","95-99%":"95% 至 99% 分位","99-100%":"把握最大的 1%"};
+table("t-conf", ["模型把握程度", "", "样本数", "猜对率", "每笔毛收益（基点）", "晚 1 分钟进场（基点）"],
+  D.confidence.map(r => [bn[r.bucket], "", r.n.toLocaleString(), pct(r.hit), r.gross_bps.toFixed(2), r.gross_bps_skip1m.toFixed(2)]));
+
+/* ---- 合约因子 ---- */
+(function(){
+  const F = D.fut;
+  table("t-fml", ["使用的因子", "", "猜对率", "AUC", "秩 IC", "隔 1 分钟 IC", "看涨端上涨率", "看跌端下跌率", "两端收益差（基点）"],
+    F.ml.map(r => [r.index, "", pct(r.acc), r.auc.toFixed(4), r.ic.toFixed(4), r.ic_skip1m.toFixed(4), pct(r.top_hit), pct(r.bot_hit), r.ls_bps.toFixed(2)]));
+  const m = F.monthly;
+  vbar("c-fmic", m.month.map(x => x.slice(2)), [{name:"只用现货因子", values:m.base, color:"--accent"},{name:"现货 + 合约因子", values:m.full, color:"--accent2"}],
+    {W:820, H:240, max:0.08, ticks:[0,0.02,0.04,0.06,0.08], fmt:x => x.toFixed(2), maxBar:26, tipFmt:x => "秩 IC " + x.toFixed(3), skipLabel:i => i % 3 !== 0});
+  const nz = v => v == null ? "—" : f4(v);
+  table("t-ffac", ["因子", "类别", "秩 IC", "BTC", "ETH", "SOL", "最小 |t|", "样本外", "增量 IC", "隔 1 分钟", "快照晚 5 分钟", "对幅度的 IC"],
+    F.factors.map(f => [f.factor, `<span class="pill">${f.family}</span>`, f4(f.ic_mean), f4(f.ic_BTC), f4(f.ic_ETH), f4(f.ic_SOL), f.t_min_abs.toFixed(1), f4(f.ic_oos), f4(f.ic_incr), f4(f.ic_skip1m), nz(f.ic_lag5), f4(f.ic_abs)]));
+})();
+
+/* ---- OKX 回测 ---- */
+(function(){
+  const O = D.okx;
+  table("t-orep", ["因子", "", "OKX BTC 永续", "OKX 样本外", "币安现货三品种平均"],
+    Object.entries(O.ic_replication).map(([k, v]) => [k, "", f4(v.okx), f4(v.okx_oos), f4(v.binance)]));
+  const sn = {rsi_6:"RSI 规则", ml:"模型"}, en = {"1bar":"持有 1 根", "6bar":"持有 6 根", "tomid":"回到中位"};
+  const key = r => r.signal + "|" + r.q + "|" + r.exit;
+  const rows = O.backtest.filter(r => r.fill === "close" && r.period === "全样本");
+  const by = {};
+  rows.forEach(r => { (by[key(r)] = by[key(r)] || {})[r.fee] = r; });
+  const sg = v => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2);
+  const col = v => `<span style="color:var(${v >= 0 ? "--good" : "--bad"})">${sg(v)}</span>`;
+  table("t-obt", ["信号", "开仓阈值 / 平仓", "交易次数", "零费用每笔（基点）", "挂单费每笔", "吃单费每笔", "吃单费年化", "吃单费夏普"],
+    Object.values(by).map(g => { const z = g["零费用"], mk = g["挂单费 0.02%"], tk = g["吃单费 0.05%"];
+      return [sn[z.signal], `最极端 ${(z.q * 100).toFixed(0)}% / ${en[z.exit]}`, Math.round(z.trades).toLocaleString(), col(z.net_bps_per_trade), col(mk.net_bps_per_trade), col(tk.net_bps_per_trade), col(tk.net_ann * 100) .replace("</span>", "%</span>"), tk.sharpe.toFixed(1)]; }));
+  table("t-omk", ["信号", "开仓阈值", "信号次数", "成交比例", "成交的每笔毛收益（基点）", "未成交的那些错过（基点）", "挂单进、吃单出 净收益", "进出都挂单 净收益"],
+    O.maker.map(r => [sn[r.signal], `最极端 ${(r.q * 100).toFixed(0)}%`, r.signals.toLocaleString(), pct(r.fill_rate), sg(r.gross_bps_filled), sg(r.missed_bps_unfilled), col(r.net_maker_in_taker_out), col(r.net_maker_both)]));
+  /* 累计收益曲线 */
+  const ser = [["零费用","--accent3"],["挂单费 0.02%","--accent"],["吃单费 0.05%","--accent2"]].map(([n, c]) => ({name:n, color:c, ...O.curves["rsi_6|0.05|tomid|" + n]}));
+  const W = 820, H = 320, L = 56, Rm = 96, T = 14, B = 30, s = svg("c-eq", W, H);
+  const all = ser.flatMap(x => x.eq), lo = Math.floor(Math.min(...all) / 50) * 50, hi = Math.ceil(Math.max(...all) / 50) * 50;
+  const n = ser[0].eq.length, sx = i => L + i * (W - L - Rm) / (n - 1), sy = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  for (let t = lo; t <= hi; t += (hi - lo) > 300 ? 100 : 50){
+    el("line", {x1:L, x2:W - Rm, y1:sy(t), y2:sy(t), class: t === 0 ? "axis" : "grid"}, s);
+    el("text", {x:L - 8, y:sy(t) + 4, "text-anchor":"end"}, s, (t > 0 ? "+" : t < 0 ? "−" : "") + Math.abs(t) + "%");
+  }
+  ser[0].date.forEach((d, i) => { if (d.slice(8) === "01" && ["01","07"].includes(d.slice(5, 7))) el("text", {x:sx(i), y:H - 8, "text-anchor":"middle"}, s, d.slice(0, 7)); });
+  ser.forEach(x => {
+    el("path", {d: x.eq.map((v, i) => (i ? "L" : "M") + sx(i).toFixed(1) + " " + sy(v).toFixed(1)).join(" "), fill:"none", stroke:css(x.color), "stroke-width":2, "stroke-linejoin":"round"}, s);
+    const v = x.eq[n - 1];
+    el("text", {x:W - Rm + 8, y:sy(v) + 4, class:"val"}, s, (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(0) + "%");
+  });
+  const cur = el("line", {y1:T, y2:H - B, class:"axis", "stroke-dasharray":"3 3", visibility:"hidden"}, s);
+  const hit = el("rect", {x:L, y:T, width:W - L - Rm, height:H - T - B, fill:"transparent"}, s);
+  hit.addEventListener("pointermove", ev => {
+    const r = hit.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round((ev.clientX - r.left) / r.width * (n - 1))));
+    cur.setAttribute("x1", sx(i)); cur.setAttribute("x2", sx(i)); cur.setAttribute("visibility", "visible");
+    tip.textContent = ser[0].date[i] + "\n" + ser.map(x => x.name + "：" + (x.eq[i] >= 0 ? "+" : "−") + Math.abs(x.eq[i]).toFixed(1) + "%").join("\n");
+    tip.style.opacity = 1; tip.style.left = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = (ev.clientY + 14) + "px";
+  });
+  hit.addEventListener("pointerleave", () => { tip.style.opacity = 0; cur.setAttribute("visibility", "hidden"); });
+})();
+
+/* ---- 事件合约 ---- */
+(function(){
+  const E = D.evt2, BE = E.breakeven;
+  const pick = (f, h) => E.rows.filter(r => r.feats === f && r.horizon === h);
+  const main = pick("现货+合约因子", "10 分钟"), t5 = main.find(r => r.top === 0.05), all = main.find(r => r.top === 1);
+  const sp = v => (v >= 0 ? "+" : "−") + Math.abs(v * 100).toFixed(1) + "%";
+  document.getElementById("e-tiles").innerHTML = [
+    [pct(BE), "盈亏平衡胜率（赔率 80%）"],
+    [pct(all.win), "每根都下注的胜率，每注期望 " + sp(all.ev)],
+    [pct(t5.win), "只下最有把握的 5%，每天约 " + t5.per_day.toFixed(0) + " 注，每注期望 " + sp(t5.ev)],
+    [t5.months_above_be + " / " + t5.months, "前 5% 档高于平衡线的月份数"],
+  ].map(t => `<div class="tile"><b>${t[0]}</b><span>${t[1]}</span></div>`).join("");
+  const tn = t => t === 1 ? "全部都下" : "前 " + (t * 100).toFixed(0) + "%";
+  const col = v => `<span style="color:var(${v >= 0 ? "--good" : "--bad"})">${sp(v)}</span>`;
+  table("t-evt", ["下注范围", "", "每天注数", "胜率", "95% 区间", "晚 1 分钟", "晚 2 分钟", "每注期望", "高于平衡线的月份", "最差月份", "累计盈亏", "最大回撤"],
+    main.map(r => [tn(r.top), "", r.per_day.toFixed(1), pct(r.win), pct(r.win_lo) + " – " + pct(r.win_hi), pct(r.win_delay1m), pct(r.win_delay2m), col(r.ev), r.months_above_be + " / " + r.months, pct(r.worst_month), (r.total_units >= 0 ? "+" : "−") + Math.abs(r.total_units).toFixed(0), r.maxdd_units.toFixed(0).replace("-", "−")]));
+  /* 胜率-挑剔程度 */
+  (function(){
+    const W = 820, H = 300, L = 52, Rm = 20, T = 14, B = 36, s = svg("c-ewin", W, H);
+    const lo = 0.50, hi = 0.63, n = main.length, sx = i => L + (i + 0.5) * (W - L - Rm) / n, sy = v => T + (hi - v) / (hi - lo) * (H - T - B);
+    for (let t = 0.50; t <= 0.631; t += 0.02){ el("line", {x1:L, x2:W - Rm, y1:sy(t), y2:sy(t), class:"grid"}, s); el("text", {x:L - 8, y:sy(t) + 4, "text-anchor":"end"}, s, (t * 100).toFixed(0) + "%"); }
+    el("line", {x1:L, x2:W - Rm, y1:sy(BE), y2:sy(BE), "stroke-dasharray":"5 4", style:"stroke:var(--ink)", "stroke-width":1.2}, s);
+    el("text", {x:W - Rm - 4, y:sy(BE) - 6, "text-anchor":"end", class:"val"}, s, "平衡线 55.6%");
+    main.forEach((r, i) => {
+      el("text", {x:sx(i), y:H - 14, "text-anchor":"middle"}, s, tn(r.top));
+      el("line", {x1:sx(i) - 8, x2:sx(i) - 8, y1:sy(Math.min(hi, r.win_hi)), y2:sy(Math.max(lo, r.win_lo)), stroke:css("--accent"), "stroke-width":2}, s);
+      el("circle", {cx:sx(i) - 8, cy:sy(r.win), r:5, fill:css("--accent"), stroke:css("--card"), "stroke-width":2}, s);
+      el("circle", {cx:sx(i) + 8, cy:sy(r.win_delay1m), r:5, fill:css("--accent2"), stroke:css("--card"), "stroke-width":2}, s);
+      el("text", {x:sx(i) - 16, y:sy(r.win) + 4, "text-anchor":"end", class:"val"}, s, (r.win * 100).toFixed(1));
+      const hit = el("rect", {x:sx(i) - 45, y:T, width:90, height:H - T - B, fill:"transparent"}, s);
+      hover(hit, `${tn(r.top)}（共 ${r.bets.toLocaleString()} 注）\n立刻下单：${pct(r.win)}（${pct(r.win_lo)} – ${pct(r.win_hi)}）\n晚 1 分钟：${pct(r.win_delay1m)}\n每注期望：${sp(r.ev)}`);
+    });
+  })();
+  /* 逐月胜率 */
+  (function(){
+    const m = E.monthly["10 分钟|现货+合约因子|0.05"], W = 400, H = 250, L = 44, Rm = 10, T = 14, B = 30, s = svg("c-emon", W, H);
+    const lo = 0.46, hi = 0.66, n = m.month.length, bw = (W - L - Rm) / n, sy = v => T + (hi - v) / (hi - lo) * (H - T - B);
+    for (let t = 0.46; t <= 0.661; t += 0.04){ el("line", {x1:L, x2:W - Rm, y1:sy(t), y2:sy(t), class:"grid"}, s); el("text", {x:L - 6, y:sy(t) + 4, "text-anchor":"end"}, s, (t * 100).toFixed(0) + "%"); }
+    m.win.forEach((v, i) => {
+      const x = L + i * bw, y0 = sy(BE), y1 = sy(v);
+      el("rect", {x:x + 2, y:Math.min(y0, y1), width:bw - 4, height:Math.max(Math.abs(y1 - y0), 1), rx:2, fill:css(v >= BE ? "--accent" : "--accent2")}, s);
+      if (i % 4 === 0) el("text", {x:x + bw / 2, y:H - 10, "text-anchor":"middle"}, s, m.month[i].slice(2));
+      hover(el("rect", {x:x, y:T, width:bw, height:H - T - B, fill:"transparent"}, s), `${m.month[i]}\n胜率 ${pct(v)}（${m.n[i]} 注）`);
+    });
+    el("line", {x1:L, x2:W - Rm, y1:sy(BE), y2:sy(BE), "stroke-dasharray":"5 4", style:"stroke:var(--ink)", "stroke-width":1.2}, s);
+  })();
+  /* 累计盈亏 */
+  (function(){
+    const ser = [["0.05","--accent","前 5%"],["0.1","--accent2","前 10%"],["0.01","--accent3","前 1%"]].map(([k, c, n]) => ({name:n, color:c, ...E.curves["10 分钟|现货+合约因子|" + k]}));
+    const W = 400, H = 250, L = 44, Rm = 44, T = 14, B = 30, s = svg("c-eeq", W, H);
+    const t0 = Date.parse(ser[1].date[0]), t1 = Date.parse(ser[1].date[ser[1].date.length - 1]);
+    const all = ser.flatMap(x => x.eq), lo = Math.floor(Math.min(...all, 0) / 50) * 50, hi = Math.ceil(Math.max(...all) / 50) * 50;
+    const sx = d => L + (Date.parse(d) - t0) / (t1 - t0) * (W - L - Rm), sy = v => T + (hi - v) / (hi - lo) * (H - T - B);
+    for (let t = lo; t <= hi; t += 50){ el("line", {x1:L, x2:W - Rm, y1:sy(t), y2:sy(t), class: t === 0 ? "axis" : "grid"}, s); el("text", {x:L - 6, y:sy(t) + 4, "text-anchor":"end"}, s, (t > 0 ? "+" : "") + t); }
+    ["2025-03-01","2025-09-01","2026-03-01","2026-09-01"].forEach(d => el("text", {x:sx(d), y:H - 10, "text-anchor":"middle"}, s, d.slice(2, 7)));
+    ser.forEach(x => {
+      el("path", {d: x.eq.map((v, i) => (i ? "L" : "M") + sx(x.date[i]).toFixed(1) + " " + sy(v).toFixed(1)).join(" "), fill:"none", stroke:css(x.color), "stroke-width":2, "stroke-linejoin":"round"}, s);
+      const v = x.eq[x.eq.length - 1]; el("text", {x:W - Rm + 6, y:sy(v) + 4, class:"val"}, s, (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(0));
+    });
+  })();
+  /* 模型变体对比（前 5%） */
+  const v1 = D.evt.rows.find(r => r.horizon === "10 分钟" && r.feats === "现货+合约因子" && r.top === 0.05);
+  const v3 = pick("再加标记价格因子", "10 分钟").find(r => r.top === 0.05);
+  table("t-evar", ["前 5% 档，10 分钟到期", "", "注数", "胜率", "晚 1 分钟", "高于平衡线的月份"],
+    [["三品种现货涨跌训练，按标记价格判输赢", "", v1.bets.toLocaleString(), pct(v1.win_mark), pct(v1.win_mark_delay1m), "—"],
+     ["只用 BTC、标记价格涨跌训练（主模型）", "", t5.bets.toLocaleString(), pct(t5.win), pct(t5.win_delay1m), t5.months_above_be + " / " + t5.months],
+     ["主模型再加标记价格偏离因子", "", v3.bets.toLocaleString(), pct(v3.win), pct(v3.win_delay1m), v3.months_above_be + " / " + v3.months],
+     ["只看 RSI 的简单规则（最极端 5%）", "", D.evt.rule[2].bets.toLocaleString(), pct(D.evt.rule[2].win), pct(D.evt.rule[2].win_delay1m), "—"]]);
+})();
+
+/* ---- 盘口与逐笔 ---- */
+(function(){
+  const M = D.evt3, names = ["现货+合约因子（原模型）", "加逐笔成交", "加盘口深度", "加逐笔+盘口"];
+  const row = (f, t) => M.rows.find(r => r.feats === f && r.top === t), ov = f => M.overall.find(r => r.feats === f);
+  table("t-mic", ["模型", "", "前 5% 胜率", "前 5% 晚 1 分钟", "前 10% 胜率", "前 10% 晚 1 分钟", "全体秩 IC", "全体秩 IC 晚 1 分钟", "前 5% 高于平衡线的月份"],
+    names.map(n => { const a = row(n, 0.05), c = row(n, 0.1), o = ov(n);
+      return [n, "", pct(a.win), pct(a.win_delay1m), pct(c.win), pct(c.win_delay1m), o.ic.toFixed(4), o.ic_delay1m.toFixed(4), a.months_above_be + " / " + a.months]; }));
+  table("t-micf", ["因子", "类别", "秩 IC", "t 值", "样本内", "样本外", "晚 1 分钟", "增量 IC", "对幅度的 IC", "最低组上涨率", "最高组上涨率"],
+    M.single.map(f => [f.factor, `<span class="pill">${f.family}</span>`, f4(f.ic), f.t.toFixed(1), f4(f.ic_is), f4(f.ic_oos), f4(f.ic_delay1m), f4(f.ic_incr), f4(f.ic_abs), pct(f.p_up_lo), pct(f.p_up_hi)]));
+})();
+
+const fams = ["全部", ...new Set(D.factors.map(f => f.family))];
+let cur = "全部";
+function drawAll(){
+  table("t-all", ["因子", "类别", "秩 IC", "BTC", "ETH", "SOL", "最小 |t|", "样本内", "样本外", "错位切分", "隔 1 分钟", "同向月份", "对幅度的 IC"],
+    D.factors.filter(f => cur === "全部" || f.family === cur).map(f => [f.factor, `<span class="pill">${f.family}</span>`, f4(f.ic_mean), f4(f.ic_BTC), f4(f.ic_ETH), f4(f.ic_SOL),
+      f.t_min_abs.toFixed(1), f4(f.ic_is), f4(f.ic_oos), f4(f.ic_off5), f4(f.ic_skip1m), pct(f.pos_months), f4(f.ic_abs)]));
+}
+const flt = document.getElementById("flt");
+fams.forEach(n => {
+  const b = document.createElement("button"); b.type = "button"; b.textContent = n; b.setAttribute("aria-pressed", n === cur);
+  b.onclick = () => { cur = n; [...flt.children].forEach(c => c.setAttribute("aria-pressed", c.textContent === cur)); drawAll(); };
+  flt.appendChild(b);
+});
+drawAll();
+</script>
+</body>
+</html>
